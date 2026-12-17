@@ -31,27 +31,21 @@ jobs:
       - name: Run HAR Build
         run: npm run har-build
 
-      - name: Rename HAR to unique filename
-        id: get-har
+      - name: Rename HAR and create ZIP
+        id: get-zip
         run: |
-          # Find the most recent .har file produced by the build step
-          HAR_FILE=$(ls *.har | sort | tail -n 1)
-          # UTC timestamp for uniqueness
+          HAR_FILE=$(ls -t *.har | head -n 1)
           TIMESTAMP=$(date -u +'%Y%m%d-%H%M%S')
-          NEW_NAME="hartools-${TIMESTAMP}.har"
-          mv "$HAR_FILE" "$NEW_NAME"
-          echo "har_file=$NEW_NAME" >> $GITHUB_OUTPUT
+          ZIP_NAME="hartools-${TIMESTAMP}.zip"
 
-      - name: Ensure artifacts folder exists
-        run: mkdir -p artifacts
+          mkdir -p artifacts
+          zip -j "artifacts/$ZIP_NAME" "$HAR_FILE"
 
-      - name: Move HAR into artifacts folder
-        run: |
-          mv "${{ steps.get-har.outputs.har_file }}" artifacts/
+          echo "zip_file=$ZIP_NAME" >> "$GITHUB_OUTPUT"
 
-      - name: Upload HAR as workflow artifact
+      - name: Upload ZIP as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: hartools-${{ steps.get-har.outputs.har_file }}
-          path: artifacts/
-          retention-days: 30   # keep for 30 days (adjust as needed)
+          name: hartools-${{ steps.get-zip.outputs.zip_file }}
+          path: artifacts/${{ steps.get-zip.outputs.zip_file }}
+          retention-days: 30
