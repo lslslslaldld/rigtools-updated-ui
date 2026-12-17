@@ -1,4 +1,4 @@
-name: Build and Commit HAR
+name: Build and Upload HAR Artifact
 
 on:
   push:
@@ -13,18 +13,12 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-commit:
+  build-and-upload:
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: write   # needed to push changes back to the repo
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v3
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          persist-credentials: true
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -40,31 +34,24 @@ jobs:
       - name: Rename HAR to unique filename
         id: get-har
         run: |
+          # Find the most recent .har file produced by the build step
           HAR_FILE=$(ls *.har | sort | tail -n 1)
+          # UTC timestamp for uniqueness
           TIMESTAMP=$(date -u +'%Y%m%d-%H%M%S')
           NEW_NAME="hartools-${TIMESTAMP}.har"
           mv "$HAR_FILE" "$NEW_NAME"
           echo "har_file=$NEW_NAME" >> $GITHUB_OUTPUT
 
       - name: Ensure artifacts folder exists
-        run: |
-          mkdir -p artifacts
+        run: mkdir -p artifacts
 
       - name: Move HAR into artifacts folder
         run: |
           mv "${{ steps.get-har.outputs.har_file }}" artifacts/
 
-      - name: Configure Git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Commit and push HAR file
-        run: |
-          git add artifacts/
-          if ! git diff --cached --quiet; then
-            git commit -m "Add HAR file: ${{ steps.get-har.outputs.har_file }}"
-            git push origin HEAD:${{ github.ref }}
-          else
-            echo "No new HAR file to commit."
-          fi
+      - name: Upload HAR as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hartools-${{ steps.get-har.outputs.har_file }}
+          path: artifacts/
+          retention-days: 30   # keep for 30 days (adjust as needed)
